@@ -6,7 +6,7 @@ on:
     types: [completed]
 
 concurrency:
-  group: deploy-site-main
+  group: deploy-site-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
