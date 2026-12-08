@@ -53,8 +53,14 @@ jobs:
           name: site-dist
           path: dist
 
+  # pro.antdv-next.com is a static website in 1Panel, deployed through the
+  # panel's API (https://github.com/aibayanyu20/deploy-1panel). Settings live in
+  # the `production` environment: secrets ONEPANEL_BASE_URL, ONEPANEL_API_KEY;
+  # variables ONEPANEL_SITE, ONEPANEL_SIGNATURE, ONEPANEL_VERIFY_URL.
   deploy:
     needs: build
+
+    environment: production
 
     runs-on: ubuntu-latest
 
@@ -65,44 +71,16 @@ jobs:
           name: site-dist
           path: dist
 
-      - name: Inspect downloaded site artifact
-        run: ls -R dist
-
-      - name: Scp dir to server
-        uses: appleboy/scp-action@v1
+      - name: Deploy to 1Panel
+        uses: aibayanyu20/deploy-1panel@v1
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USERNAME }}
-          password: ${{ secrets.DEPLOY_PASSWORD }}
-          port: ${{ secrets.DEPLOY_PORT }}
-          source: dist
-          target: ${{ secrets.DEPLOY_TARGET_PATH }}
-
-      - name: ssh command
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USERNAME }}
-          password: ${{ secrets.DEPLOY_PASSWORD }}
-          port: ${{ secrets.DEPLOY_PORT }}
-          script: |
-            set -e
-            TARGET="${{ secrets.DEPLOY_TARGET_PATH }}"
-
-            mkdir -p "$TARGET/index" "$TARGET/index.bak"
-
-            if [ "$(ls -A "$TARGET/index" 2>/dev/null)" ]; then
-              rm -rf "$TARGET/index.bak"/*
-              mv "$TARGET/index"/* "$TARGET/index.bak"/
-            fi
-
-            if [ ! -d "$TARGET/dist" ] || [ -z "$(ls -A "$TARGET/dist" 2>/dev/null)" ]; then
-              echo "No dist files uploaded; abort."
-              exit 1
-            fi
-
-            rm -rf "$TARGET/index"/*
-            mv "$TARGET/dist"/* "$TARGET/index"/
-
-      - name: Deployment completed
-        run: echo "Deployment to server completed successfully."
+          base-url: ${{ secrets.ONEPANEL_BASE_URL }}
+          api-key: ${{ secrets.ONEPANEL_API_KEY }}
+          site: ${{ vars.ONEPANEL_SITE }}
+          signature: ${{ vars.ONEPANEL_SIGNATURE }}
+          verify-url: ${{ vars.ONEPANEL_VERIFY_URL }}
+          dir: dist
+          keep: 5
+          # Under workflow_run, GITHUB_SHA is the branch head, not the tested commit.
+          sha: ${{ github.event.workflow_run.head_sha }}
+          target: production
